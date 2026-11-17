@@ -25,6 +25,7 @@ import {
 } from "../SidebarStageBackdrop";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
+import { AnnexSidebarItems } from "../../annex/AnnexSidebarItems";
 import {
   SidebarFooter,
   SidebarMenu,
@@ -302,6 +303,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
               onClick={handleIssuesClick}
             />
           ) : null}
+          <AnnexSidebarItems Item={SidebarUtilityItem} onNavigate={closeMobileSidebar} />
           {!hiddenEntries.includes("usage") ? (
             <SidebarUtilityItem
               icon={<ChartNoAxesColumnIcon />}

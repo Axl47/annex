@@ -51,6 +51,10 @@
       "types": "./src/threadRowPreviewThreads.ts",
       "default": "./src/threadRowPreviewThreads.ts"
     },
+    "./annex/grimoire": {
+      "types": "./src/annex/grimoire.ts",
+      "default": "./src/annex/grimoire.ts"
+    },
     "./saved-views": {
       "types": "./src/savedViews.ts",
       "default": "./src/savedViews.ts"
