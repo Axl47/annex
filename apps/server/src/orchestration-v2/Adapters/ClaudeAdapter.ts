@@ -288,6 +288,7 @@ import {
   claudeRateLimitEventToUpdate,
   type ClaudeScopedLimitNames,
 } from "../../provider/claudeUsageLimits.ts";
+import { wardAgentEnv } from "../../ward/Ward.ts";
 import type { ProviderUsageLimitsReport } from "@t3tools/provider-core/server/snapshot";
 import {
   T3_CODE_BROWSER_TOOL_INSTRUCTIONS,
@@ -2088,6 +2089,7 @@ export const makeClaudeQueryRunner = (
             sdkOptions.env ?? hostEnvironment,
             input.threadId,
           ),
+          ...wardAgentEnv("claude", sdkOptions.env ?? hostEnvironment),
         },
       };
       // The SDK can prepend a scope wrapper to native binaries; script entries run through node.
