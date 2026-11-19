@@ -17,7 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ann
 - On Windows, Annex installs in its own folder, next to T3 Code.
 - A Linux x64 desktop app: an AppImage with the Annex name and icon that updates itself from Annex's releases, and an install script that adds it to the app launcher.
 - Each Annex release's notes, on GitHub and in the desktop app's update prompt, list the highlights of every T3 Code release it brings in since the previous Annex release.
-- With [Ward](https://github.com/Axl47/ward) installed and `T3CODE_WARD_COMMAND` set on the server, each worktree's agent commands (Claude and Codex) and terminals run in that worktree's own network namespace, so parallel threads can use the same ports, databases and Docker setups without colliding. The preview list shows each ward's servers under their thread at the host port Ward maps them to. Linux only.
+- With Ward installed and `T3CODE_WARD_COMMAND` set on the server, each worktree's agent commands (Claude and Codex) and terminals run in that worktree's own network namespace, so parallel threads can use the same ports, databases and Docker setups without colliding. The preview list shows each ward's servers under their thread at the host port Ward maps them to. Linux only.
 
 ### Changed
 
