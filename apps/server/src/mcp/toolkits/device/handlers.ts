@@ -15,6 +15,11 @@ import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2Pe
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import {
+  deviceListExtras,
+  openLeasedDevice,
+  routeDeviceOpen,
+} from "../../../annex/device/deviceLease.ts";
 import * as DeviceService from "../../../device/DeviceService.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import { threadWorkspaceRoot } from "../../../project/threadWorkspaceRoot.ts";
@@ -318,6 +323,7 @@ const handlers = {
           ? state.devices.filter((device) => device.hostId === hostId)
           : state.devices,
         open,
+        ...(yield* deviceListExtras(state, scope.thread.threadId, hostId)),
       };
     }).pipe(Effect.mapError(toolError)),
   ),
@@ -333,7 +339,8 @@ const handlers = {
         });
       }
       const hostId = yield* resolveHostId(state.hosts, input.hostId);
-      const target = yield* pickDevice(state, { ...input, hostId });
+      const routed = yield* routeDeviceOpen(state, { ...input, hostId }, scope.thread.threadId);
+      const target = yield* pickDevice(routed.state, routed.input);
       // Resolve consent and agent connectivity before booting or registering a session.
       if (!(yield* devices.agentReadinessIfSupported(target.hostId))) {
         return yield* new DeviceToolUnavailableError({
@@ -341,25 +348,24 @@ const handlers = {
             "Agent device access requires enabled device support, agent access, and an available simulator platform on this host.",
         });
       }
-      const session = yield* devices
-        .open(
-          {
-            threadId: scope.thread.threadId,
-            hostId: target.hostId,
-            deviceId: target.id,
-            platform: target.platform,
-          },
-          { workspaceRoot: yield* threadWorkspaceRoot(scope.thread.threadId) },
-        )
-        .pipe(
-          Effect.mapError((error) =>
-            error._tag === "DeviceOperationError" && error.operation === "list"
-              ? new DeviceToolUnavailableError({
-                  reason: `${DeviceService.isDeviceListFailedError(error.cause) ? error.cause.message : error.message} Call device_list to retry.`,
-                })
-              : error,
-          ),
-        );
+      const session = yield* openLeasedDevice(
+        devices,
+        {
+          threadId: scope.thread.threadId,
+          hostId: target.hostId,
+          deviceId: target.id,
+          platform: target.platform,
+        },
+        { workspaceRoot: yield* threadWorkspaceRoot(scope.thread.threadId) },
+      ).pipe(
+        Effect.mapError((error) =>
+          error._tag === "DeviceOperationError" && error.operation === "list"
+            ? new DeviceToolUnavailableError({
+                reason: `${DeviceService.isDeviceListFailedError(error.cause) ? error.cause.message : error.message} Call device_list to retry.`,
+              })
+            : error,
+        ),
+      );
       const after = yield* devices.state;
       const device =
         after.devices.find(
