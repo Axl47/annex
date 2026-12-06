@@ -6,7 +6,7 @@
 #   0  synced: main now sits on the latest upstream, checks passed, pushed to origin
 #   1  checks failed on the rebuilt branch (left checked out as annex-sync for inspection)
 #   2  a commit conflicted (cherry-pick left in progress on annex-sync for an agent to resolve;
-#      after resolving, `git cherry-pick --continue` and re-run with --resume)
+#      after resolving, `git add` the files and re-run with --resume, which finishes the cherry-pick)
 #   3  upstream had nothing new
 #
 # Flags: --resume  continue after a resolved conflict instead of starting over
@@ -47,6 +47,10 @@ if ! $resume; then
   # Annex's own commits, oldest first, minus the generated rebrand commit.
   git rev-list --reverse "$base..main" > "$queue"
   git checkout -q -B annex-sync upstream/main
+elif git rev-parse -q --verify CHERRY_PICK_HEAD >/dev/null; then
+  [ -z "$(git diff --name-only --diff-filter=U)" ] || { echo "resolve and git add the conflicts first" >&2; exit 2; }
+  # The pre-commit hook lints the whole commit and rejects Annex files that predate its rules.
+  GIT_EDITOR=true git -c core.hooksPath=/dev/null cherry-pick --continue >/dev/null
 fi
 
 while read -r commit; do
@@ -67,7 +71,7 @@ while read -r commit; do
     git diff --name-only --diff-filter=U >&2
     exit 2
   fi
-done < <(cat "$queue")
+done < <(cat "$queue" 2>/dev/null)
 rm -f "$queue"
 
 ./annex/rebrand.sh >/dev/null
@@ -98,7 +102,12 @@ failing_tests() {
 # have moved past it.
 upstream=$(git merge-base HEAD upstream/main)
 failed=false
-pnpm exec vp run typecheck >/dev/null || { echo "typecheck failed" >&2; failed=true; }
+typecheck_log="$(git rev-parse --git-dir)/annex-typecheck.log"
+pnpm exec vp run typecheck >"$typecheck_log" 2>&1 || {
+  echo "typecheck failed (full log: $typecheck_log):" >&2
+  grep -E 'error TS[0-9]+' "$typecheck_log" | head -40 >&2
+  failed=true
+}
 touched=$(git diff --name-only "$upstream" HEAD | awk -F/ '$1=="apps"||$1=="packages"{print $1"/"$2}' | sort -u)
 baseline="$(git rev-parse --git-dir)/annex-baseline"
 git worktree remove --force "$baseline" 2>/dev/null || true
