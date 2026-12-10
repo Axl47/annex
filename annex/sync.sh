@@ -97,7 +97,7 @@ failing_tests() {
 
 # Typecheck everything; test the packages Annex's commits touch (upstream's CI covers the rest).
 # Tests that already fail on upstream main are not Annex's to fix, so only new failures count:
-# files that fail here are re-run on a clean upstream checkout, which most nights is never needed.
+# packages with failures are re-run on a clean upstream checkout, which most nights is never needed.
 # Compare against the upstream commit annex-sync sits on: --resume refetches, so upstream/main may
 # have moved past it.
 upstream=$(git merge-base HEAD upstream/main)
@@ -119,9 +119,15 @@ for dir in $touched; do
     git worktree add -q --detach "$baseline" "$upstream"
     (cd "$baseline" && pnpm install --frozen-lockfile --silent --prefer-offline)
   fi
-  files=()
-  while IFS= read -r f; do files+=("$f"); done < <(cut -f1 <<<"$fails" | sort -u)
-  new=$(comm -23 <(echo "$fails") <(failing_tests "$baseline/$dir" "${files[@]}"))
+  # Some upstream tests fail only under a full package run's load, others even alone but not every
+  # time, so a test counts as upstream's if it fails in a full baseline run or in two more of its own.
+  new=$(comm -23 <(echo "$fails") <(failing_tests "$baseline/$dir"))
+  if [ -n "$new" ]; then
+    files=()
+    while IFS= read -r f; do files+=("$f"); done < <(cut -f1 <<<"$new" | sort -u)
+    known=$(for _ in 1 2; do failing_tests "$baseline/$dir" "${files[@]}"; done | sort -u)
+    new=$(comm -23 <(echo "$new") <(echo "$known"))
+  fi
   if [ -n "$new" ]; then
     echo "new test failures in $dir:" >&2
     echo "$new" | sed 's/^/  /' >&2
