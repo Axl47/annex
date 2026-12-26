@@ -1,9 +1,5 @@
 name: Annex release
 
-# Started by annex/release.sh after it drafts the release with the signed macOS build. Adds the
-# Windows installer, the Linux AppImage, the Linux t3 CLI archive, and the Android APK, then
-# publishes the release.
-
 on:
   workflow_dispatch:
     inputs:
@@ -22,118 +18,27 @@ permissions:
   contents: read
 
 jobs:
-  # Built on Linux like upstream's releases (a native Windows build packs extra files and fails the
-  # payload check); cargo-xwin cross-compiles the resource monitor.
-  windows:
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.ref }}
-      - uses: ./.github/actions/annex-setup
-      # Desktop builds also compile the Linux browser import helper, which links libsecret.
-      - run: sudo apt-get update -q && sudo apt-get install -yq libsecret-1-dev
-      - run: rustup target add x86_64-pc-windows-msvc && cargo install --locked cargo-xwin@0.23.1
-      - run: cargo xwin build --locked --release --manifest-path native/resource-monitor/Cargo.toml --target x86_64-pc-windows-msvc
-      - run: ./annex/build.sh win "${{ inputs.version }}"
-        env:
-          # Package the cargo-xwin binary above; the build's own cargo call has no MSVC linker here.
-          T3CODE_DESKTOP_REUSE_RESOURCE_MONITOR: "true"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: windows
-          path: |
-            release/*.exe
-            release/*.exe.blockmap
-            release/nightly.yml
-          if-no-files-found: error
-
-  linux-desktop:
-    runs-on: ubuntu-24.04 # glibc 2.39, the Linux build ceiling; ubuntu-latest is 26.04
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.ref }}
-      - uses: ./.github/actions/annex-setup
-      # libsecret for the browser import helper; ImageMagick sizes the launcher icons.
-      - run: sudo apt-get update -q && sudo apt-get install -yq libsecret-1-dev pkg-config imagemagick
-      - run: ./annex/build.sh linux "${{ inputs.version }}"
-      # The deb is skipped: Annex installs the AppImage, which updates itself in place.
-      - uses: actions/upload-artifact@v4
-        with:
-          name: linux-desktop
-          path: |
-            release/*.AppImage
-            release/nightly-linux.yml
-          if-no-files-found: error
-
   linux-cli:
     runs-on: ubuntu-24.04 # glibc 2.39, the Linux build ceiling; ubuntu-latest is 26.04
     timeout-minutes: 60
+    env:
+      VERSION: ${{ inputs.version }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.ref }}
       - uses: ./.github/actions/annex-setup
       - run: sudo apt-get update -q && sudo apt-get install -yq patchelf libsecret-1-dev
-      - run: ./annex/build.sh cli "${{ inputs.version }}"
-      - run: node scripts/smoke-cli-archive.ts --archive release-cli/* --expect-version "${{ inputs.version }}"
+      - run: ./annex/build.sh cli "$VERSION"
+      - run: node scripts/smoke-cli-archive.ts --archive release-cli/* --expect-version "$VERSION"
       - uses: actions/upload-artifact@v4
         with:
           name: linux-cli
           path: release-cli/*
           if-no-files-found: error
 
-  android:
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.ref }}
-      - uses: ./.github/actions/annex-setup
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "21"
-      # Caches Gradle's dependencies and build cache between releases.
-      - uses: gradle/actions/setup-gradle@v4
-      - name: Build release APK
-        working-directory: apps/mobile
-        env:
-          APP_VARIANT: production
-          EXPO_NO_GIT_STATUS: "1"
-        run: |
-          pnpm exec expo prebuild --clean --platform android
-          # Phones need only 64-bit ARM; the default also compiles native code for 32-bit ARM and
-          # both x86 emulator ABIs, quadrupling the native build and the APK size.
-          cd android && ./gradlew assembleRelease --no-daemon --build-cache -PreactNativeArchitectures=arm64-v8a
-      # Expo's release build is signed with the debug key; re-sign with Annex's key so every APK
-      # can update the one before it.
-      - name: Sign APK
-        env:
-          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-        run: |
-          set -euo pipefail
-          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          printf '%s' "$ANDROID_KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/annex.jks"
-          mkdir -p out
-          "$tools/zipalign" -f -p 4 apps/mobile/android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/aligned.apk"
-          "$tools/apksigner" sign --ks "$RUNNER_TEMP/annex.jks" --ks-key-alias annex \
-            --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEYSTORE_PASSWORD \
-            --out "out/Annex-${{ inputs.version }}.apk" "$RUNNER_TEMP/aligned.apk"
-          "$tools/apksigner" verify "out/Annex-${{ inputs.version }}.apk"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: android
-          path: out/*.apk
-          if-no-files-found: error
-
   publish:
-    needs: [windows, linux-desktop, linux-cli, android]
+    needs: linux-cli
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -144,7 +49,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: assets
-          merge-multiple: true
+          name: linux-cli
       # Servers verify downloaded CLI archives against this file.
       - run: cd assets && sha256sum t3-* > SHA256SUMS && cat SHA256SUMS
       - run: gh release upload "$TAG" assets/* --repo "$GITHUB_REPOSITORY" --clobber
