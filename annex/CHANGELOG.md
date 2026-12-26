@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ann
 
 ## [Unreleased]
 
+### Fixed
+
+- Official T3 Code clients can show why another thread or ward has a device reserved and which alternatives are free.
+
 ### Added
 
 - The app is called Annex, with an "A" wordmark in the sidebar on desktop, web, and phone.
