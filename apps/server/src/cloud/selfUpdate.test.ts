@@ -287,6 +287,21 @@ it.layer(NodeServices.layer)("server self update", (it) => {
     }),
   );
 
+  it.effect("rejects a cached upstream build requested by an official client", () =>
+    Effect.gen(function* () {
+      const { selfUpdate, order, baseDir } = yield* makeHarness();
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const dir = path.join(baseDir, "runtime", "versions", "1.2.0");
+      yield* fs.makeDirectory(dir, { recursive: true });
+      yield* fs.writeFileString(path.join(dir, "t3"), "");
+      yield* fs.writeFileString(path.join(dir, ".install-complete"), "1.2.0");
+      const error = yield* Effect.flip(selfUpdate.update({ targetVersion: "1.2.0" }));
+      expect(error.reason).toContain("Run `t3 update` on the host.");
+      expect(order).toEqual([]);
+    }),
+  );
+
   it.effect("lets a user start an update, but only to stable without nightly", () =>
     Effect.gen(function* () {
       const { selfUpdate, order, urls } = yield* makeHarness({

@@ -244,7 +244,8 @@ export const make = Effect.fn("cloud.server_self_update.make")(function* () {
         platform,
         arch,
         releaseBaseUrl,
-        requirePublishedRelease: mirror !== undefined,
+        // A stock client can request an upstream runtime still cached in the same T3 home.
+        requirePublishedRelease: true,
         validate: (runtime) =>
           runStagedServicePreflight({
             runner,
@@ -261,6 +262,12 @@ export const make = Effect.fn("cloud.server_self_update.make")(function* () {
           if (mirror !== undefined && isUnpublishedRelease(error)) {
             return failWith(
               `${mirror.organization}'s update mirror has no t3@${targetVersion} for this machine.`,
+              error,
+            );
+          }
+          if (releaseBaseUrl === undefined && isUnpublishedRelease(error)) {
+            return failWith(
+              `Annex has no server build for ${targetVersion}. Run \`t3 update\` on the host.`,
               error,
             );
           }

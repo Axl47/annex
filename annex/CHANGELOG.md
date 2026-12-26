@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ann
 ### Fixed
 
 - Official T3 Code clients can show why another thread or ward has a device reserved and which alternatives are free.
+- Remote updates check the Annex release even when the requested version is already cached. If the app suggests an upstream-only version, run `t3 update` on the host.
 
 ### Added
 
