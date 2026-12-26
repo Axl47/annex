@@ -3,10 +3,9 @@
  * belongs to which worktree and boots a worktree's own, through `ward devices --json` and
  * `ward device --worktree DIR --json` on the host. Everything is empty when Ward is off.
  */
-// @effect-diagnostics nodeBuiltinImport:off - device listings and device tools call this without a ProcessRunner in context.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Device listings and tools run without a ProcessRunner in context.
 import * as NodeChildProcess from "node:child_process";
-import { DeviceRefusedError } from "@t3tools/contracts/annex/device";
-import { LOCAL_DEVICE_HOST_ID } from "@t3tools/contracts/device";
+import { DeviceToolUnavailableError, LOCAL_DEVICE_HOST_ID } from "@t3tools/contracts/device";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -60,7 +59,9 @@ export interface WardDevices {
    * Boots the worktree's own emulator if needed and waits until Android is up. Each call also
    * restarts Ward's idle timer for it. None when the worktree has no ward.
    */
-  readonly boot: (worktree: string) => Effect.Effect<Option.Option<WardDevice>, DeviceRefusedError>;
+  readonly boot: (
+    worktree: string,
+  ) => Effect.Effect<Option.Option<WardDevice>, DeviceToolUnavailableError>;
 }
 
 export const makeWardDevices = (run: WardRunner | null): WardDevices => {
@@ -91,7 +92,7 @@ export const makeWardDevices = (run: WardRunner | null): WardDevices => {
         result.code === null
           ? "ward device did not finish"
           : result.stderr.trim().split("\n").at(-1) || `ward device exited with ${result.code}`;
-      return yield* new DeviceRefusedError({
+      return yield* new DeviceToolUnavailableError({
         reason: `This thread's ward could not start its emulator: ${detail}`,
       });
     }),
