@@ -1,28 +1,27 @@
-<p align="center">
-  <img src="./assets/prod/t3-black-web-icon-192x192.png" width="80" height="80" alt="Annex logo" />
-</p>
+# Annex
 
-<h1 align="center">Annex</h1>
+Annex is a personal Linux x64 server fork of [T3 Code](https://github.com/pingdotgg/t3code). It adds [device reservations and Ward integration](./annex/CHANGELOG.md) for parallel agent threads. Use the official T3 Code apps to connect.
 
-Annex is a personal, experimental fork of [T3 Code](https://github.com/pingdotgg/t3code), the open-source control plane for coding agents. It stays close to upstream, rebased nightly, with a few features of my own on top. There are no plans to send them upstream, and it isn't looking for contributors.
+## Install on Linux x64
 
-All credit for T3 Code goes to [its maintainers](https://github.com/pingdotgg/t3code/graphs/contributors). Annex only adds a thin layer on top of their work.
+Finish active turns before switching servers. If the desktop app hosts this machine, turn off **Settings → Environments → Local environment** first. The app and service share `~/.t3`.
 
-What Annex changes is in the [changelog](./annex/CHANGELOG.md).
+```sh
+curl -fsSL https://raw.githubusercontent.com/Axl47/annex/main/scripts/install.sh | sh
+t3 up
+```
 
-## Install
+Run `t3 status` to check the service version. Sign in to [T3 Connect](./docs/user/remote-access.md) on your other devices, or use `t3 pair` and paste the link in **Settings → Environments → Add environment** on a trusted network.
 
-Builds are on [Releases](https://github.com/Axl47/annex/releases).
+On other machines, keep the official local server. Device reservations apply only to threads on Annex.
 
-- **macOS (Apple silicon):** unzip `Annex-<version>-arm64.zip` into Applications. The app is self-signed, not notarized, so the first launch needs `xattr -dr com.apple.quarantine /Applications/Annex.app`. It updates itself after that.
-- **Windows:** run `Annex-<version>-x64.exe`.
-- **Linux (x64):** `curl -fsSL https://raw.githubusercontent.com/Axl47/annex/main/annex/install-linux.sh | bash` installs the AppImage with a launcher entry. It needs `fuse3`, and updates itself after that.
-- **Android:** install `Annex-<version>.apk`. It installs alongside the official app.
-- **Server (`t3` command):** `curl -fsSL https://raw.githubusercontent.com/Axl47/annex/main/scripts/install.sh | sh`
+For Ward, set `T3CODE_WARD_COMMAND` to the absolute path of the Ward executable in `~/.t3/service.env`, then run `t3 service restart`.
 
-Annex reads the same data folder as T3 Code (`~/.t3`), so it opens your existing threads. Don't run both apps against that folder at once.
+## Update
 
-For everything else, the [T3 Code docs](./docs/README.md) apply.
+Run `t3 update` on the Linux host. The official app may offer a T3 Code version that Annex hasn't published. [Annex releases](https://github.com/Axl47/annex/releases) follow upstream nightly.
+
+If you're switching from an Annex desktop or Android app, install the [official client](https://t3.codes/download) separately and reconnect your servers. Quit Annex before opening T3 Code on the same desktop.
 
 ## License
 
