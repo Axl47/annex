@@ -1,17 +1,5 @@
 import * as Schema from "effect/Schema";
 
-/** A device open Annex refused, with the reason to show: another thread or ward holds the device, or its ward could not start it. */
-export class DeviceRefusedError extends Schema.TaggedError<DeviceRefusedError>()(
-  "DeviceRefusedError",
-  {
-    reason: Schema.String,
-  },
-) {
-  override get message(): string {
-    return this.reason;
-  }
-}
-
 /** A device another thread or a ward holds, as `device_list` reports it to the calling thread. */
 export const DeviceToolClaim = Schema.Struct({
   hostId: Schema.String,

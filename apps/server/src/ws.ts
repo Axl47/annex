@@ -194,7 +194,7 @@ import * as DocumentText from "./provider/DocumentText.ts";
 import * as ScheduledTasks from "./scheduledTasks/ScheduledTaskService.ts";
 import * as Workflows from "./workflows/Workflows.ts";
 import * as WorkflowRuntime from "./workflows/WorkflowRuntime.ts";
-import { openLeasedDevice } from "./annex/device/deviceLease.ts";
+import { openClientDevice } from "./annex/device/deviceLease.ts";
 import * as SecretRequests from "./secrets/SecretRequests.ts";
 import * as FeedbackStore from "./feedback/FeedbackStore.ts";
 import * as GuestShareService from "./guest/GuestShareService.ts";
@@ -5085,7 +5085,7 @@ const layerWsRpc = (
           [WS_METHODS.deviceOpen]: (input) =>
             threadWorkspaceRoot(input.threadId).pipe(
               Effect.flatMap((workspaceRoot) =>
-                openLeasedDevice(deviceService, input, { workspaceRoot }),
+                openClientDevice(deviceService, input, { workspaceRoot }),
               ),
             ),
           [WS_METHODS.deviceClose]: (input) => deviceService.close(input),
