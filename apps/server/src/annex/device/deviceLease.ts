@@ -3,9 +3,11 @@
  * subagents share a lease. Sessions live in memory, so a server restart releases every lease.
  * A ward's own emulator is not leased: it belongs to the threads in that ward's worktree only.
  */
-import { DeviceRefusedError, type DeviceToolClaim } from "@t3tools/contracts/annex/device";
+import type { DeviceToolClaim } from "@t3tools/contracts/annex/device";
 import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
+  DeviceHostUnavailableError,
+  DeviceToolUnavailableError,
   LOCAL_DEVICE_HOST_ID,
   type DeviceHostId,
   type DeviceId,
@@ -189,7 +191,7 @@ export const openLeasedDevice = Effect.fn("deviceLease.open")(function* (
       );
       const refuse = (why: string) => {
         const free = freeDevices(state.devices, claims, hostId, input.platform);
-        return new DeviceRefusedError({
+        return new DeviceToolUnavailableError({
           reason: [
             `${device ? label(device) : input.deviceId} ${why}.`,
             free.length > 0
@@ -222,6 +224,26 @@ export const openLeasedDevice = Effect.fn("deviceLease.open")(function* (
       if (holder) return yield* refuse(`is open in thread "${holder.title}"`);
       yield* close(onDevice);
       return yield* devices.open(input, context);
+    }),
+  );
+});
+
+// The desktop and mobile RPC decoders only accept upstream DeviceError variants.
+export const openClientDevice = Effect.fn("deviceLease.openClient")(function* (
+  devices: DeviceService.DeviceService["Service"],
+  input: DeviceOpenInput,
+  context: DeviceHost.DeviceOpenContext,
+) {
+  return yield* openLeasedDevice(devices, input, context).pipe(
+    Effect.catchTags({
+      DeviceToolUnavailableError: ({ reason }) =>
+        Effect.fail(
+          new DeviceHostUnavailableError({
+            hostId: input.hostId ?? LOCAL_DEVICE_HOST_ID,
+            hostLabel: "Device access",
+            reason,
+          }),
+        ),
     }),
   );
 });
